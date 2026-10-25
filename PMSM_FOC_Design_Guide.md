@@ -115,17 +115,20 @@ Field-oriented control makes the motor easy to regulate by describing the three-
 
 The complete loop works like this:
 
-```
-speed command ──► speed loop ──► torque command ──► id*, iq* (current commands)
-                                                       │
-                      measured wire currents           ▼
-                  ia, ib, ic ──► Clarke ──► Park ──► current regulators (PI + decoupling)
-                                                       │ vd*, vq*  (voltage commands)
-                                                       ▼
-             duty cycles ◄── modulator ◄── inverse Park (voltage commands in the stationary frame)
-                  │
-                  ▼
-             inverter ──► phase voltages ──► motor ──► currents and torque ──► speed
+```mermaid
+flowchart TD
+    cmd(["speed command"]) --> spd["speed loop"]
+    spd -->|"torque command,<br/>then id*, iq*<br/>(current commands)"| reg["current regulators<br/>(PI + decoupling)"]
+    reg -->|"vd*, vq*<br/>(voltage commands)"| ipark["inverse Park"]
+    ipark -->|"voltage commands in<br/>the stationary frame"| mod["modulator"]
+    mod -->|"duty cycles"| inv["inverter"]
+    inv -->|"phase voltages"| motor["motor"]
+
+    motor -->|"measured wire currents<br/>ia, ib, ic"| clarke["Clarke"]
+    clarke --> park["Park"]
+    park --> reg
+
+    motor -. "speed" .-> spd
 ```
 
 Every box in that picture is defined in this document, along with the equations to implement it.
@@ -784,15 +787,18 @@ A comparator with a hysteresis band picks one of the six active voltage vectors,
 
 The model has two top-level subsystems that talk only through physical-style signals.
 
-```
- external inputs:  ω* (speed command)   TL (load torque)   Vdc (direct-current bus voltage)
+```mermaid
+flowchart LR
+    w["ω*<br/>speed command"] --> C
+    Vdc["Vdc<br/>direct-current<br/>bus voltage"] --> C
+    Vdc --> P
+    TL["TL<br/>load torque"] --> P
 
-   ┌─────────────────────┐   duty_abc (3)                ┌──────────────────────────────────┐
-   │     CONTROLLER      ├──────────────────────────────►│          PLANT WRAPPER           │
-   │ software, step Ts   │                               │ inverter, transforms, dq motor,  │
-   │ uses ESTIMATED θ̂    │◄──────────────────────────────┤ mechanics, sensors               │
-   └─────────────────────┘   i_abc_meas (3), θm_meas, ωm │ uses TRUE θe                     │
-                                                         └──────────────────────────────────┘
+    C["<b>CONTROLLER</b><br/>software,<br/>step Ts<br/>uses ESTIMATED<br/>angle θ̂"]
+    P["<b>PLANT WRAPPER</b><br/>inverter,<br/>transforms,<br/>dq motor,<br/>mechanics,<br/>sensors<br/>uses TRUE<br/>angle θe"]
+
+    C -->|"duty_abc (3)"| P
+    P -->|"i_abc_meas (3)<br/>θm_meas, ωm"| C
 ```
 
 **Design rules**
