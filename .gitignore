@@ -1,0 +1,11 @@
+# Derived files: Simulink cache and generated code (README: safe to delete)
+work/
+
+# Simulink / MATLAB scratch
+slprj/
+*.slxc
+*.autosave
+*.asv
+
+# macOS
+.DS_Store
