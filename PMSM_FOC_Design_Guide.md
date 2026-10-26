@@ -444,6 +444,38 @@ vq = R·iq + ωe·(Ld·id + λm)
 
 At no load with `id = 0`, a constant `vq` gives a speed of approximately `ωm = vq / (p·λm)`, since the back-EMF `ωe·λm` must nearly equal `vq`.
 
+### 6.7 Motor constants: `Ke`, `Kt`, and the datasheet `Kv`
+
+Two constants summarize what the magnets do at the motor terminals. Both come from the same product `p·λm`.
+
+| Constant | Definition | Units | Meaning |
+|---|---|---|---|
+| Back-EMF constant `Ke` | `p·λm` | V·s/rad | Peak phase back-EMF per unit mechanical speed: `e_peak = Ke·ωm`. This is the term `ωe·λm` of Section 6.2. |
+| Torque constant `Kt` | `1.5·p·λm` | N·m/A | Magnet torque per ampere of `iq` (Section 6.3) |
+
+**Relationship.** `Kt = 1.5·Ke`. The units V·s/rad and N·m/A are the same, so the two constants differ only by the factor 1.5: three phases, each contributing half the product of its peak voltage and peak current (Section 3.5, Appendix A.4). A power balance shows it directly. With `id = 0`, the electrical power is `1.5·e_peak·iq` and the mechanical power is `Te·ωm`. Equating them gives `Te = 1.5·Ke·iq`.
+
+For the reference motor (`p = 4`, `λm = 0.05 Wb`): `Ke = 0.2 V·s/rad` and `Kt = 0.3 N·m/A`.
+
+**Datasheet velocity constant `Kv`.** Datasheets often give a velocity constant `Kv`, the no-load speed per volt in rpm/V. It is the inverse of a back-EMF constant. At no load with `id = 0` the speed is `ωm ≈ vq/(p·λm)` (Section 6.6), and the largest linear phase-voltage amplitude is `Vdc/√3` (Section 8.1). So, neglecting the small resistive drop:
+
+```
+ωm,no-load = Vdc / (√3·Ke)            Kv = 60 / (2π·√3·Ke)   (rpm per bus volt)
+```
+
+For the reference motor, `Kv ≈ 27.6 rpm/V`, which is about 7,170 rpm at `Vdc = 260 V`. The datasheet `Kv` is unrelated to the dimensionless voltage margin factor `kv` of Sections 8.1 and 16.4.
+
+**Converting datasheet values.** Datasheet conventions differ (phase or line-to-line, peak or RMS, bus or terminal voltage). Convert the datasheet value to the phase-peak `Ke` first, then use `λm = Ke/p`:
+
+| Datasheet quantity | In terms of `Ke` and `Kt` |
+|---|---|
+| Line-to-line peak back-EMF constant | `√3·Ke` |
+| Line-to-line RMS back-EMF constant | `√(3/2)·Ke` |
+| Torque per RMS phase current | `√2·Kt` |
+| Velocity constant referred to the peak line-to-line EMF | `Kv` above |
+
+**Limits.** These constants describe the magnet torque and back-EMF of the linear, sinusoidal motor of this section. In an IPM motor `Kt·iq` is only the magnet torque; reluctance torque adds to it (Section 6.3). With magnetic saturation `Kt` falls at high current, and `λm`, and with it both constants, falls as the magnets heat (Section 14.5, Appendix C).
+
 ---
 
 ## 7. What `id` and `iq` do: torque and maximum torque per ampere (MTPA)
@@ -1418,6 +1450,7 @@ Acronyms in these tables are spelled out where they first appear. A complete lis
 | `λm` | Magnet flux linkage | Wb | Flux linking the stator from the magnets alone (0.05 Wb); `ωe·λm` is the back electromotive force (back-EMF) amplitude |
 | `λd, λq` | dq flux linkages | Wb | `λd = Ld·id + λm`, `λq = Lq·iq` |
 | `λs` | Stator flux magnitude | Wb | `sqrt(λd² + λq²)`; the controlled flux in direct torque control (DTC) |
+| `Ke` | Back-EMF constant | V·s/rad | `p·λm` (0.2 V·s/rad); peak phase back-EMF per unit mechanical speed; `Kt = 1.5·Ke` (Section 6.7) |
 | `Kt` | Torque constant | N·m/A | `1.5·p·λm` (0.3 N·m/A); the torque per ampere of `iq` in a motor without saliency |
 
 ### 21.5 Mechanical quantities
@@ -1527,7 +1560,9 @@ This is the parameter set behind every number in this guide. It is illustrative 
 
 | Quantity | Value |
 |---|---|
+| Back-EMF constant `Ke = p·λm` | 0.2 V·s/rad |
 | Torque constant `Kt = 1.5·p·λm` | 0.3 N·m/A |
+| Datasheet-style velocity constant `Kv = 60/(2π·√3·Ke)` | 27.6 rpm per bus volt (about 7,170 rpm at 260 V) |
 | `Vmax = Vdc/√3` | 150.1 V |
 | Characteristic current `Ich = λm/Ld` | 100 A |
 | Time constants `Ld/R`, `Lq/R` | 25 ms, 60 ms |
