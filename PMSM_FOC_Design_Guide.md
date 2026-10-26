@@ -431,7 +431,55 @@ d(θm)/dt     = ωm
 | Inputs | `vd`, `vq` (from the controller, via the wrapper), `TL` (disturbance) |
 | Outputs | `id`, `iq`, `Te`, `ωm`, `θm` |
 
-Because the coupling terms depend on `ωm` and `θe`, the model is nonlinear. Integrate it with a fixed-step Runge-Kutta solver (`ode4`) at 5 µs or smaller, or use an exact discretization only if you freeze `ωe` over a step.
+**State equations.** With `ωe = p·ωm` and the torque of Section 6.3 substituted, the complete model is:
+
+```
+d(id)/dt = ( vd − R·id + p·ωm·Lq·iq ) / Ld
+d(iq)/dt = ( vq − R·iq − p·ωm·( Ld·id + λm ) ) / Lq
+d(ωm)/dt = ( 1.5·p·[ λm·iq + (Ld − Lq)·id·iq ] − TL − B·ωm ) / J
+d(θm)/dt = ωm
+```
+
+In vector form this is `dx/dt = f(x, u)` with `x = [id, iq, ωm, θm]` and `u = [vd, vq, TL]`. The outputs are the states and `Te = 1.5·p·[λm·iq + (Ld − Lq)·id·iq]`. The electrical angle `θe = p·θm` does not appear in these equations. It enters only through the wrapper's transforms, which convert the stationary-frame voltages into `vd` and `vq` (Section 13.4). The equilibria of the dq model correspond to sinusoidal steady state in the abc and αβ frames, which is the benefit of the dq description (Section 2).
+
+**What makes the model nonlinear.** Every term is linear in the states except three products of states:
+
+| Term | Appears in | Product of states | Absent when |
+|---|---|---|---|
+| `p·ωm·Lq·iq` | `d(id)/dt` | `ωm·iq` | `ωm` is constant (locked rotor, forced speed) |
+| `p·ωm·Ld·id` | `d(iq)/dt` | `ωm·id` | `ωm` is constant |
+| `(Ld − Lq)·id·iq` | the torque, and so `d(ωm)/dt` | `id·iq` | `Ld = Lq` (SPM motor), or `id = 0` |
+
+The back-EMF term `p·ωm·λm` is a constant times a state, so it is linear. Other nonlinearities lie outside these equations: Coulomb friction (Section 6.4), magnetic saturation (Section 14.5), the voltage and current limits (Section 16), and PWM and sampling.
+
+**Conditions that linearize the model.**
+
+1. **Constant speed.** If `ωm` is held constant (locked rotor, forced speed, or a speed that changes slowly compared with the electrical dynamics), the electrical part is linear in `[id, iq]` with a constant offset:
+
+   ```
+   d/dt [ id ]   [ −R/Ld        ωe·Lq/Ld ] [ id ]   [ 1/Ld    0   ] [ vd ]   [      0      ]
+        [ iq ] = [ −ωe·Ld/Lq    −R/Lq    ] [ iq ] + [  0    1/Lq ] [ vq ] + [ −ωe·λm/Lq ]
+   ```
+
+   At standstill (`ωe = 0`) it separates into two first-order lags with time constants `Ld/R` (25 ms) and `Lq/R` (60 ms) in the reference set (the 60 ms lag is test T4). Because this form is linear, an exact discretization is possible while `ωe` is frozen over the step.
+2. **SPM motor** (`Ld = Lq`). The torque is linear, `Te = Kt·iq`, so the `id·iq` product disappears. Only the coupling products `ωm·iq` and `ωm·id` remain.
+3. **Decoupling control** (Section 16.4). The feedforward terms `−ω̂e·Lq·iq_meas` and `+ω̂e·(Ld·id_meas + λm)` cancel the coupling products and the back-EMF, leaving `1/(L·s + R)` on each axis (Section 17.1). The cancellation is exact only to the extent that the controller's motor data and speed estimate match the plant.
+4. **Time-scale separation.** With the current loops closed, the electrical dynamics are much faster than the mechanical ones (`αc/αs` is about 31 in the reference set). The currents track their commands, and the mechanical part reduces to `ωm/Te = 1/(J·s + B)` (Section 17.2).
+5. **Small deviations about an operating point**, described next.
+
+**Small-signal model.** Linearize about an operating point `(id0, iq0, ωm0)`. Use the three states `[id, iq, ωm]`, since nothing depends on `θm`. The result is `d(Δx)/dt = A·Δx + Gu·Δu` with `Δu = [Δvd, Δvq, ΔTL]`:
+
+```
+A = [ −R/Ld                         p·ωm0·Lq/Ld                      p·Lq·iq0/Ld              ]
+    [ −p·ωm0·Ld/Lq                  −R/Lq                            −p·(Ld·id0 + λm)/Lq      ]
+    [ 1.5·p·(Ld − Lq)·iq0/J         1.5·p·(λm + (Ld − Lq)·id0)/J     −B/J                     ]
+
+Gu = diag( 1/Ld , 1/Lq , −1/J )
+```
+
+(`Gu` is the input matrix, called `B` in control texts; here `B` is the viscous friction.) The operating point must be an equilibrium: set all derivatives in the state equations to zero, which gives the steady-state relationships of Section 6.6 with `Te0 = TL0 + B·ωm0`. The linear model holds only for small deviations, with constant parameters (no saturation) and no limit active. In Simulink, `linearize` on the plant returns the same matrices.
+
+**Simulation.** Integrate the full nonlinear model with a fixed-step Runge-Kutta solver (`ode4`) at 5 µs or smaller, or use an exact discretization only if you freeze `ωe` over a step (condition 1 above).
 
 ### 6.6 Steady-state relationships (useful for sanity checks)
 
