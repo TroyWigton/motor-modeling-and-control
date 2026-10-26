@@ -23,6 +23,16 @@ Scenario: Worked example of Section 5 (test T1)
     * Alpha: alpha == [6.427 .. 6.429]
     * Beta: beta == [7.659 .. 7.661]
 
+Scenario: Realistic operating point of Section 5 (test T1b)
+  Given inputs
+    * ia = const(-7.660)
+    * ib = const(9.397)
+    * ic = const(-1.736)
+  When simulate for 1ms in Normal mode
+  Then outputs
+    * Alpha: alpha == [-7.661 .. -7.659]
+    * Beta: beta == [6.427 .. 6.429]
+
 Scenario: Balanced currents at angle zero lie on the alpha axis
   Given inputs
     * ia = const(10)

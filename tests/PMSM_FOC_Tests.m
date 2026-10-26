@@ -34,6 +34,7 @@ classdef PMSM_FOC_Tests < matlab.unittest.TestCase
 
     methods (Test, TestTags = {'fast','transforms'})
         function T1_transformExample(tc),    tc.check("T1"); end
+        function T1b_realisticPoint(tc),     tc.check("T1b"); end
         function T2_rotatingVector(tc),      tc.check("T2"); end
         function T3_roundTripAndPower(tc),   tc.check("T3"); end
     end

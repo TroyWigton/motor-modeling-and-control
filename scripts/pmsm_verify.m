@@ -17,7 +17,7 @@ function T = pmsm_verify(ids, opts)
 %
 %   Requires the project on the path and the dictionary in double precision.
 arguments
-    ids (1,:) string = ["T1","T2","T3","T4","T5","T6","T7","T8","T9","T10","T11","T12","U1","U2","U3","U4","E1","E2","E3"]
+    ids (1,:) string = ["T1","T1b","T2","T3","T4","T5","T6","T7","T8","T9","T10","T11","T12","U1","U2","U3","U4","E1","E2","E3"]
     opts.Verbose (1,1) logical = true
 end
 warning('off','Simulink:Commands:SetParamLinkChangeWarn');
@@ -25,6 +25,7 @@ rows = cell(0,8);
 for id = ids
     switch id
         case "T1",  r = t1();
+        case "T1b", r = t1b();
         case "T2",  r = t2();
         case "T3",  r = t3();
         case "T4",  r = t4();
@@ -120,6 +121,17 @@ R = { row("T1","Clarke  i_alpha (Section 5)", 6.428, y.alpha(1), e, "A", "guide"
       row("T1","Clarke  i_beta  (Section 5)", 7.660, y.beta(1),  e, "A", "guide");
       row("T1","Park    i_d     (Section 5)", 9.397, y.d(1),     e, "A", "guide");
       row("T1","Park    i_q     (Section 5)", 3.420, y.q(1),     e, "A", "guide") };
+end
+
+function R = t1b()
+% Second example of Section 5: I = 10 A at 140 degrees, theta_e = 30 degrees (negative id)
+ia = -7.660; ib = 9.397; ic = -1.736;  th = deg2rad(30);
+y = harness([0 ia ib ic th; 1e-3 ia ib ic th]);
+e = 1e-3;
+R = { row("T1b","Clarke  i_alpha (Section 5, realistic point)", -7.660, y.alpha(1), e, "A", "guide");
+      row("T1b","Clarke  i_beta  (Section 5, realistic point)",  6.428, y.beta(1),  e, "A", "guide");
+      row("T1b","Park    i_d     (Section 5, realistic point)", -3.420, y.d(1),     e, "A", "guide");
+      row("T1b","Park    i_q     (Section 5, realistic point)",  9.397, y.q(1),     e, "A", "guide") };
 end
 
 function R = t2()

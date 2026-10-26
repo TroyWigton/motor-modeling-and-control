@@ -24,6 +24,17 @@ Scenario: Worked example of Section 5 (test T1)
     * Id: d == [9.396 .. 9.398]
     * Iq: q == [3.419 .. 3.421]
 
+Scenario: Realistic operating point of Section 5 (test T1b)
+  I = 10 A at 140 degrees, rotor at 30 degrees, so the current leads the d axis by 110 degrees (negative id).
+  Given inputs
+    * alpha = const(-7.660)
+    * beta = const(6.428)
+    * theta = const(0.5235988)
+  When simulate for 1ms in Normal mode
+  Then outputs
+    * Id: d == [-3.421 .. -3.419]
+    * Iq: q == [9.396 .. 9.398]
+
 Scenario: Rotor angle zero leaves the vector unchanged
   Given inputs
     * alpha = const(10)

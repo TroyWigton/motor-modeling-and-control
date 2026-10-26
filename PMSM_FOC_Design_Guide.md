@@ -74,7 +74,7 @@ Each acronym is also spelled out where it first appears in Part I, Part II, and 
 | SI | International System of Units | Volts, amperes, ohms, and so on |
 | SPM | Surface permanent magnet | Magnets on the rotor surface; `Ld ≈ Lq` |
 | SVPWM | Space-vector pulse-width modulation | A modulation method equivalent to min-max common-mode injection |
-| dq | Direct-quadrature | The two rotor-fixed axes (not an acronym for a differential; Section 2) |
+| dq | Direct-quadrature | The two rotor-fixed axes: d along the magnet flux, q 90° ahead of it |
 
 ---
 
@@ -90,14 +90,6 @@ Each acronym is also spelled out where it first appears in Part I, Part II, and 
 | Electrical vs mechanical | `θe = p · θm` and `ωe = p · ωm`, where `p` is the number of pole pairs. |
 | Units | International System of Units (SI) throughout: volts, amperes, ohms, henries, webers, N·m, kg·m², radians, seconds. |
 | Notation | `*` means a command or reference. A hat (`^`) means an estimate or measured value. `_meas` means a measured value after sensor effects. |
-
-### Changes relative to the earlier chat discussion
-
-Numerical checking led to three refinements. This document supersedes the earlier chat values.
-
-1. **Current-loop bandwidth.** The default is 500 Hz (about one twentieth of the sampling frequency), not 1 kHz. With the 1.5-step delay, 1 kHz leaves only about 36° of phase margin and gives about 49 % overshoot in a small-signal step (Section 17).
-2. **Anti-windup.** Use conditional integration (stop integrating while saturated). Back-calculation with a high gain stalled the current loop in the check, because the integral gain `αc·R` is very small (Section 16).
-3. **Average inverter delay.** The average model includes the one-step computation and update delay by default. The 1.5-step total delay is the basis for the angle compensation in Section 11.
 
 ---
 
@@ -147,9 +139,11 @@ A **frame** (reference frame) is a coordinate system: a set of axes used to desc
 
 The names "direct" and "quadrature" describe the axes: the **d (direct) axis** lies along the magnet flux, and the **q (quadrature) axis** is a quarter turn (90°) away from it.
 
-**Is "dq" related to a differential?** No. "d" and "q" are only labels for axes. The confusion usually comes from the equations, where `Ld · did/dt` appears. Read it as `Ld · d(id)/dt`: the first "d" is calculus (rate of change over time), and `id` is a single symbol meaning "the current along the d axis". Transforms between frames only change the axes. They do not change the physics.
+![Stator phase axes a, b and c fixed in space. A rotor with a north-south magnet turns counter-clockwise at electrical angle θe from the phase-a axis. The d axis points along the magnet's north pole and the q axis is 90° ahead of it. A 10 A current vector sits 110° from d, giving id = −3.42 A and iq = 9.40 A.](figures/dq_geometry.png)
 
-What the rotation does change is the equations. When you describe a motor in a rotating frame, extra cross-coupling terms (`ωe·Lq·iq` and `ωe·(Ld·id + λm)`) appear. They arise because the axes are spinning, not because anything else has been added to the motor.
+*The d axis points along the magnet's north pole and turns with the rotor; `θe` is measured from the phase-a axis to d. The current shown has `id < 0` and a larger `iq`, as in an IPM motor near MTPA. In an SPM motor with `id* = 0`, the current lies on q.*
+
+Changing frames does not change the physics, only how it is described. What the rotation does change is the equations. When you describe a motor in a rotating frame, extra cross-coupling terms (`ωe·Lq·iq` and `ωe·(Ld·id + λm)`) appear. They arise because the axes are spinning, not because anything else has been added to the motor.
 
 ---
 
@@ -315,7 +309,7 @@ So if the controller regulates `id_meas = 0` and `iq_meas = 30 A` with a 10° an
 
 ## 5. Worked numerical example
 
-Let `I = 10 A`, rotor angle `θe = 30°`, and the current vector at `50°`, so the current leads the d axis by `φ = 20°`.
+Let `I = 10 A`, rotor angle `θe = 30°`, and the current vector at `50°`, so the current leads the d axis by `φ = 20°`. This first example is a transform check, chosen so that the arithmetic is easy to follow by hand. It is not a typical operating point: in a real drive most of the current lies on the q axis. A realistic point follows in the second example at the end of this section.
 
 **Phase currents**
 
@@ -341,6 +335,35 @@ iq = −6.428·0.5   + 7.660·0.866 = 3.420 A     (= 10·sin 20°)
 ```
 
 Use this as your first unit test for the transform blocks (Section 19, test T1).
+
+**Second example: a realistic operating point**
+
+Keep `I = 10 A` and `θe = 30°`, but put the current vector at `140°`, so the current leads the d axis by `φ = 110°`. This is the kind of point an interior permanent magnet (IPM) motor uses near maximum torque per ampere (MTPA, Section 7): `iq` is the larger component and `id` is negative. A surface permanent magnet (SPM) motor with `id* = 0` would sit at `φ = 90°`, with all of the current on q.
+
+**Phase currents**
+
+```
+ia = 10·cos(140°)         = −7.660 A
+ib = 10·cos(140° − 120°)  =  9.397 A
+ic = 10·cos(140° − 240°)  = −1.736 A       (sum = 0 within rounding)
+```
+
+**Clarke**
+
+```
+iα = ia                         = −7.660 A
+iβ = (ia + 2·ib)/√3 = 11.134/1.732 = 6.428 A
+check: 10·cos 140° = −7.660,  10·sin 140° = 6.428
+```
+
+**Park** (`θe = 30°`, so `cos = 0.866` and `sin = 0.5`)
+
+```
+id = −7.660·0.866 + 6.428·0.5   = −3.420 A     (= 10·cos 110°)
+iq =  7.660·0.5   + 6.428·0.866 =  9.397 A     (= 10·sin 110°)
+```
+
+Because 110° = 90° + 20°, `id` and `iq` have the same magnitudes as in the first example with their roles swapped, and `id` is negative. This point also checks that negative values pass through the transforms correctly: a negative `iα`, a negative `id`, and a current angle past 90°. Use it as test T1b (Section 19).
 
 ---
 
@@ -1257,7 +1280,7 @@ In Configuration Parameters, set the fixed-step size to `Tp`.
 
 | Stage | What to build | Pass criterion |
 |---|---|---|
-| 1 | Transform blocks alone | Tests T1 to T3 |
+| 1 | Transform blocks alone | Tests T1, T1b, T2 and T3 |
 | 2 | dq plant only, with a dq controller (no transforms, no inverter) | Current-loop and speed-loop responses match Section 17 |
 | 3 | Wrapper transforms and controller transforms, Level 0 inverter with the one-step delay | Test T6 (agreement), then T5 and T7 reproduce the reference numbers |
 | 4 | Angle compensation, sensor effects, angle offsets | Tests T8 and T9 |
@@ -1273,6 +1296,7 @@ The "reference result" entries come from the independent Python simulation with 
 | Test | Procedure | Expected result |
 |---|---|---|
 | **T1** Transform example | Feed `ia = 6.428`, `ib = 3.420`, `ic = −9.848` and `θe = 30°` | `iα = 6.428`, `iβ = 7.660`, `id = 9.397`, `iq = 3.420` (Section 5) |
+| **T1b** Transform example at a realistic operating point | Feed `ia = −7.660`, `ib = 9.397`, `ic = −1.736` and `θe = 30°` | `iα = −7.660`, `iβ = 6.428`, `id = −3.420`, `iq = 9.397` (Section 5, second example) |
 | **T2** Rotating vector | `I = 10`, `ia = I·cos(θ)`, etc., with `θ` sweeping 0 to 360° and `θe = θ − 20°` | `id = 9.397`, `iq = 3.420` constant for every `θ` |
 | **T3** Round trip and power | Random balanced `abc`, forward then inverse; compare power | Round-trip error below 1e-12. Combined Park-Clarke formula equals two-step to machine precision. `P = va·ia + vb·ib + vc·ic` equals `1.5·(vα·iα + vβ·iβ)`. (Reference result: agreement to about 1e-16.) |
 | **T4** Plant open loop (analytic) | Locked rotor (`ωm = 0`), `vd = 0`, constant `vq = 1 V` | `iq` rises as a first-order exponential with time constant `Lq/R = 60 ms` to `vq/R = 50 A` |
